@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:padding="22dp" android:background="#F7F8FC">
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:text="Wallet Finder Pro" android:textSize="26sp" android:textStyle="bold"
+        android:textColor="#17182C" android:layout_marginTop="18dp"/>
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:text="Crypto wallet discovery and research toolkit"
+        android:textColor="#72758A" android:textSize="14sp" android:layout_marginTop="6dp"/>
+    <com.google.android.material.card.MaterialCardView
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="24dp" app:cardCornerRadius="18dp"
+        xmlns:app="http://schemas.android.com/apk/res-auto">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="vertical" android:padding="18dp">
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:text="Research Lab" android:textSize="20sp" android:textStyle="bold"
+                android:textColor="#17182C"/>
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="8dp" android:text="Run bounded experiments on toy keys, compare search strategies, and inspect SHA-256 hashes. This lab never accesses real wallets."
+                android:textColor="#72758A" android:textSize="14sp"/>
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/openResearch" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:layout_marginTop="16dp"
+                android:text="Open Crypto Research Lab"/>
+        </LinearLayout>
+    </com.google.android.material.card.MaterialCardView>
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="22dp" android:text="Security note"
+        android:textStyle="bold" android:textColor="#17182C" android:textSize="16sp"/>
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="6dp" android:text="The included key-search demonstration uses a small, synthetic 16-bit space only. It cannot recover, scan, or test private keys belonging to real cryptocurrency wallets."
+        android:textColor="#72758A" android:textSize="14sp"/>
+</LinearLayout>

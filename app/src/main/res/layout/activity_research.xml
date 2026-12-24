@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="#F7F8FC" android:fillViewport="true">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical" android:padding="20dp">
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="Crypto Research Lab" android:textColor="#17182C"
+            android:textSize="24sp" android:textStyle="bold"/>
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="6dp" android:text="Bounded educational experiment · synthetic 16-bit keys"
+            android:textColor="#72758A" android:textSize="13sp"/>
+        <com.google.android.material.textfield.TextInputLayout
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="20dp" android:hint="Target key (hex, 0000–ffff)">
+            <com.google.android.material.textfield.TextInputEditText
+                android:id="@+id/targetInput" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:inputType="text"
+                android:maxLength="4" android:text="03e8"/>
+        </com.google.android.material.textfield.TextInputLayout>
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/runSequential" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:layout_marginTop="14dp"
+            android:text="Run sequential search"/>
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/runRandom" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:layout_marginTop="8dp"
+            android:text="Run random search" style="@style/Widget.Material3.Button.OutlinedButton"/>
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/hashButton" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:layout_marginTop="8dp"
+            android:text="Calculate SHA-256" style="@style/Widget.Material3.Button.OutlinedButton"/>
+        <TextView android:id="@+id/resultText" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:layout_marginTop="20dp"
+            android:padding="16dp" android:background="#FFFFFF"
+            android:text="Results will appear here." android:textColor="#17182C"
+            android:textSize="14sp"/>
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="18dp" android:text="Methodology"
+            android:textColor="#17182C" android:textStyle="bold" android:textSize="16sp"/>
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:text="The experiment searches only the 65,536 values in a toy 16-bit domain. Random search samples that same domain without replacement. Results are illustrative and must not be extrapolated as a practical attack against 256-bit elliptic-curve wallet keys."
+            android:textColor="#72758A" android:textSize="13sp"/>
+    </LinearLayout>
+</ScrollView>
