@@ -352,7 +352,10 @@ public class ResearchActivity extends AppCompatActivity {
 
         } catch (Exception e) {
             report.append("\n").append(tokenName)
-                    .append(": دریافت اطلاعات ناموفق بود");
+                    .append(": خطا - ")
+                    .append(e.getClass().getSimpleName())
+                    .append(" - ")
+                    .append(e.getMessage());
         }
     }
 
