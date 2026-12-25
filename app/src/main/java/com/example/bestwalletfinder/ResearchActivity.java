@@ -302,15 +302,8 @@ public class ResearchActivity extends AppCompatActivity {
         report.append("\n\nارزش تقریبی دلاری: ")
                 .append(usdLine(balance, coins[network]));
 
-        if (network == 1) {
-            report.append("\n\nموجودی توکن‌ها:");
-            appendErc20Balance(report, address, "USDT",
-                    "0xdAC17F958D2ee523a2206206994597C13D831ec7");
-            appendErc20Balance(report, address, "USDC",
-                    "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48");
-        } else {
-            report.append("\n\nنمایش توکن‌های این شبکه در نسخه بعدی فعال می‌شود.");
-        }
+        report.append("\n\nتوکن‌های پایدار شناخته‌شده:");
+        appendStablecoinBalances(report, network, address);
 
         report.append("\n\nمنبع: RPC شبکه ").append(networks[network]);
         return report.toString();
@@ -318,18 +311,70 @@ public class ResearchActivity extends AppCompatActivity {
     }
 
 
+    private void appendStablecoinBalances(
+            StringBuilder report,
+            int network,
+            String address) {
+
+        String usdt = null;
+        String usdc = null;
+
+        switch (network) {
+            case 1:
+                usdt = "0xdAC17F958D2ee523a2206206994597C13D831ec7";
+                usdc = "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48";
+                break;
+            case 2:
+                usdt = "0x55d398326f99059fF775485246999027B3197955";
+                usdc = "0x8AC76a51cc950d9822D68b83fE1Ad97B32Cd580d";
+                break;
+            case 3:
+                usdt = "0xc2132D05D31c914a87C6611C10748AEb04B58e8F";
+                usdc = "0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359";
+                break;
+            case 4:
+                usdt = "0x9702230A8Ea53601f5cD2dc00fDBc13d4dF4A8c7";
+                usdc = "0xB97EF9Ef8734C71904D8002F8b6Bc66Dd9c48a6E";
+                break;
+            case 5:
+                usdt = "0xFd086bC7CD5C481DCC9C85ebE478A1C0b69FCbb9";
+                usdc = "0xaf88d065e77c8cC2239327C5EDb3A432268e5831";
+                break;
+            case 6:
+                usdt = "0x94b008aA00579c1307B0EF2c499aD98a8ce58e58";
+                usdc = "0x0b2C639c533813f4Aa9D7837CAf62653d097Ff85";
+                break;
+            case 7:
+                usdt = "0xfde4C96c8593536E31F229EA8f37b2ADa2699bb2";
+                usdc = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913";
+                break;
+        }
+
+        if (usdt == null || usdc == null) {
+            report.append("\nتوکن شناخته‌شده‌ای برای این شبکه تعریف نشده است.");
+            return;
+        }
+
+        appendErc20Balance(report, network, address, "USDT", usdt);
+        appendErc20Balance(report, network, address, "USDC", usdc);
+
+        report.append("\nارزش دلاری استیبل‌کوین‌ها تقریبی و بر مبنای قیمت یک دلار محاسبه می‌شود.");
+    }
+
     private void appendErc20Balance(
             StringBuilder report,
+            int network,
             String walletAddress,
             String tokenName,
             String contractAddress) {
+
         try {
             String encodedAddress =
                     "000000000000000000000000"
                     + walletAddress.substring(2).toLowerCase(Locale.US);
 
             String balanceHex = evmCall(
-                    1,
+                    network,
                     "eth_call",
                     new JSONArray()
                             .put(new JSONObject()
@@ -339,7 +384,7 @@ public class ResearchActivity extends AppCompatActivity {
             );
 
             String decimalsHex = evmCall(
-                    1,
+                    network,
                     "eth_call",
                     new JSONArray()
                             .put(new JSONObject()
@@ -350,17 +395,26 @@ public class ResearchActivity extends AppCompatActivity {
 
             BigInteger raw = new BigInteger(balanceHex.substring(2), 16);
             int decimals = new BigInteger(decimalsHex.substring(2), 16).intValueExact();
+
+            if (decimals < 0 || decimals > 36) {
+                throw new Exception("تعداد اعشار نامعتبر است");
+            }
+
             BigDecimal amount = new BigDecimal(raw).movePointLeft(decimals);
 
-            report.append("\n").append(tokenName).append(": ")
-                    .append(amount.stripTrailingZeros().toPlainString());
+            report.append("\n")
+                    .append(tokenName)
+                    .append(": ")
+                    .append(amount.stripTrailingZeros().toPlainString())
+                    .append(" (~$")
+                    .append(amount.setScale(2, RoundingMode.HALF_UP).toPlainString())
+                    .append(")");
 
         } catch (Exception e) {
-            report.append("\n").append(tokenName)
-                    .append(": خطا - ")
-                    .append(e.getClass().getSimpleName())
-                    .append(" - ")
-                    .append(e.getMessage());
+            report.append("\n")
+                    .append(tokenName)
+                    .append(": دریافت ناموفق - ")
+                    .append(e.getClass().getSimpleName());
         }
     }
 
