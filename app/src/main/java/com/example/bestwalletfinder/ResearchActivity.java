@@ -1,96 +1,174 @@
 package com.example.bestwalletfinder;
 
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.View;
+import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
+
 import androidx.appcompat.app.AppCompatActivity;
+
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.textfield.TextInputEditText;
-import java.security.MessageDigest;
-import java.security.SecureRandom;
+
+import org.json.JSONObject;
+
+import java.io.BufferedReader;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 public class ResearchActivity extends AppCompatActivity {
+
     private TextInputEditText targetInput;
     private TextView resultText;
-    private final SecureRandom random = new SecureRandom();
+    private ProgressBar searchProgress;
+    private MaterialButton searchButton;
 
-    @Override protected void onCreate(Bundle savedInstanceState) {
+    private final ExecutorService executor =
+            Executors.newSingleThreadExecutor();
+
+    private final Handler mainHandler =
+            new Handler(Looper.getMainLooper());
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_research);
+
         targetInput = findViewById(R.id.targetInput);
         resultText = findViewById(R.id.resultText);
+        searchProgress = findViewById(R.id.searchProgress);
+        searchButton = findViewById(R.id.searchBitcoinButton);
 
-        ((MaterialButton)findViewById(R.id.runSequential))
-                .setOnClickListener(v -> runSequential());
-        ((MaterialButton)findViewById(R.id.runRandom))
-                .setOnClickListener(v -> runRandom());
-        ((MaterialButton)findViewById(R.id.hashButton))
-                .setOnClickListener(v -> runHash());
+        searchButton.setOnClickListener(v -> searchBitcoin());
     }
 
-    private int readTarget() {
-        String value = targetInput.getText() == null ? "" :
-                targetInput.getText().toString().trim();
-        if (!value.matches("(?i)[0-9a-f]{1,4}")) {
-            throw new IllegalArgumentException("Enter 1–4 hexadecimal characters (0000–ffff).");
+    private void searchBitcoin() {
+        String address = targetInput.getText() == null
+                ? ""
+                : targetInput.getText().toString().trim();
+
+        if (address.isEmpty()) {
+            targetInput.setError("آدرس بیت‌کوین را وارد کنید");
+            return;
         }
-        return Integer.parseInt(value, 16);
-    }
 
-    private void runSequential() {
-        try {
-            int target = readTarget();
-            long start = System.nanoTime();
-            int attempts = 0;
-            boolean found = false;
-            for (int candidate = 0; candidate < 65536; candidate++) {
-                attempts++;
-                if (candidate == target) { found = true; break; }
+        if (address.length() < 26 || address.length() > 90) {
+            targetInput.setError("طول آدرس صحیح نیست");
+            return;
+        }
+
+        searchButton.setEnabled(false);
+        searchProgress.setVisibility(View.VISIBLE);
+        resultText.setText("در حال دریافت اطلاعات بلاکچین...");
+
+        executor.execute(() -> {
+            try {
+                String apiUrl =
+                        "https://blockstream.info/api/address/" + address;
+
+                URL url = new URL(apiUrl);
+                HttpURLConnection connection =
+                        (HttpURLConnection) url.openConnection();
+
+                connection.setRequestMethod("GET");
+                connection.setConnectTimeout(15000);
+                connection.setReadTimeout(15000);
+
+                int responseCode = connection.getResponseCode();
+
+                if (responseCode != 200) {
+                    throw new Exception(
+                            "آدرس نامعتبر است یا سرویس پاسخ مناسبی نداد. کد: "
+                                    + responseCode);
+                }
+
+                StringBuilder response = new StringBuilder();
+
+                try (InputStream input = connection.getInputStream();
+                     BufferedReader reader = new BufferedReader(
+                             new InputStreamReader(input))) {
+
+                    String line;
+                    while ((line = reader.readLine()) != null) {
+                        response.append(line);
+                    }
+                } finally {
+                    connection.disconnect();
+                }
+
+                JSONObject data =
+                        new JSONObject(response.toString());
+
+                JSONObject chain =
+                        data.getJSONObject("chain_stats");
+
+                JSONObject mempool =
+                        data.getJSONObject("mempool_stats");
+
+                long received =
+                        chain.getLong("funded_txo_sum")
+                        + mempool.getLong("funded_txo_sum");
+
+                long spent =
+                        chain.getLong("spent_txo_sum")
+                        + mempool.getLong("spent_txo_sum");
+
+                long balanceSats = received - spent;
+
+                double balanceBTC = balanceSats / 100000000.0;
+
+                int transactions =
+                        chain.getInt("tx_count")
+                        + mempool.getInt("tx_count");
+
+                String result = String.format(
+                        Locale.US,
+                        "نتیجه بررسی کیف پول بیت‌کوین\n\n"
+                        + "آدرس:\n%s\n\n"
+                        + "موجودی: %.8f BTC\n\n"
+                        + "موجودی ساتوشی: %,d\n\n"
+                        + "تعداد تراکنش‌ها: %d\n\n"
+                        + "وضعیت: اطلاعات با موفقیت دریافت شد",
+                        address,
+                        balanceBTC,
+                        balanceSats,
+                        transactions
+                );
+
+                mainHandler.post(() -> showResult(result));
+
+            } catch (Exception e) {
+                String message = e.getMessage();
+
+                if (message == null) {
+                    message = "خطای نامشخص در دریافت اطلاعات";
+                }
+
+                String error = "دریافت اطلاعات ناموفق بود:\n\n" + message;
+
+                mainHandler.post(() -> showResult(error));
+
             }
-            showResult("Sequential search (synthetic 16-bit domain)\n" +
-                    "Found: " + found + "\nAttempts: " + attempts +
-                    "\nElapsed: " + ((System.nanoTime() - start) / 1_000_000.0) + " ms" +
-                    "\nSearch-space coverage: " + percent(attempts, 65536) + "%");
-        } catch (IllegalArgumentException e) { toast(e.getMessage()); }
+        });
     }
 
-    private void runRandom() {
-        try {
-            int target = readTarget();
-            boolean[] visited = new boolean[65536];
-            int attempts = 0;
-            boolean found = false;
-            long start = System.nanoTime();
-            while (attempts < 65536) {
-                int candidate = random.nextInt(65536);
-                if (visited[candidate]) continue;
-                visited[candidate] = true;
-                attempts++;
-                if (candidate == target) { found = true; break; }
-            }
-            showResult("Random search without replacement (synthetic 16-bit domain)\n" +
-                    "Found: " + found + "\nAttempts: " + attempts +
-                    "\nElapsed: " + ((System.nanoTime() - start) / 1_000_000.0) + " ms" +
-                    "\nSearch-space coverage: " + percent(attempts, 65536) + "%");
-        } catch (IllegalArgumentException e) { toast(e.getMessage()); }
+    private void showResult(String result) {
+        resultText.setText(result);
+        searchProgress.setVisibility(View.GONE);
+        searchButton.setEnabled(true);
     }
 
-    private void runHash() {
-        try {
-            int target = readTarget();
-            String input = String.format(Locale.ROOT, "%04x", target);
-            byte[] digest = MessageDigest.getInstance("SHA-256")
-                    .digest(input.getBytes(java.nio.charset.StandardCharsets.UTF_8));
-            StringBuilder hex = new StringBuilder();
-            for (byte b : digest) hex.append(String.format(Locale.ROOT, "%02x", b & 0xff));
-            showResult("SHA-256 of synthetic key " + input + "\n" + hex);
-        } catch (Exception e) { toast("Unable to calculate hash."); }
+    @Override
+    protected void onDestroy() {
+        executor.shutdownNow();
+        super.onDestroy();
     }
-
-    private double percent(long a, long b) {
-        return Math.round((a * 10000.0 / b)) / 100.0;
-    }
-    private void showResult(String text) { resultText.setText(text); }
-    private void toast(String text) { Toast.makeText(this, text, Toast.LENGTH_LONG).show(); }
 }

@@ -1,46 +1,112 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="match_parent" android:layout_height="match_parent"
-    android:background="#F7F8FC" android:fillViewport="true">
-    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:orientation="vertical" android:padding="20dp">
-        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:text="Crypto Research Lab" android:textColor="#17182C"
-            android:textSize="24sp" android:textStyle="bold"/>
-        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginTop="6dp" android:text="Bounded educational experiment · synthetic 16-bit keys"
-            android:textColor="#72758A" android:textSize="13sp"/>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#080F20"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="20dp"
+        android:layoutDirection="rtl">
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="جست‌وجوی هوشمند کیف پول"
+            android:textColor="#FFFFFF"
+            android:textSize="24sp"
+            android:textStyle="bold"
+            android:gravity="center"/>
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:text="بررسی اطلاعات عمومی بلاکچین بیت‌کوین"
+            android:textColor="#43D9FF"
+            android:textSize="14sp"
+            android:gravity="center"/>
+
         <com.google.android.material.textfield.TextInputLayout
-            android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginTop="20dp" android:hint="Target key (hex, 0000–ffff)">
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="28dp"
+            android:hint="آدرس عمومی بیت‌کوین"
+            android:textColorHint="#8FA8CC">
+
             <com.google.android.material.textfield.TextInputEditText
-                android:id="@+id/targetInput" android:layout_width="match_parent"
-                android:layout_height="wrap_content" android:inputType="text"
-                android:maxLength="4" android:text="03e8"/>
+                android:id="@+id/targetInput"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:textColor="#FFFFFF"
+                android:textColorHint="#8FA8CC"
+                android:inputType="text"
+                android:singleLine="true"
+                android:hint="آدرس BTC را وارد کنید"
+                android:layoutDirection="ltr"/>
         </com.google.android.material.textfield.TextInputLayout>
+
         <com.google.android.material.button.MaterialButton
-            android:id="@+id/runSequential" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:layout_marginTop="14dp"
-            android:text="Run sequential search"/>
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/runRandom" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:layout_marginTop="8dp"
-            android:text="Run random search" style="@style/Widget.Material3.Button.OutlinedButton"/>
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/hashButton" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:layout_marginTop="8dp"
-            android:text="Calculate SHA-256" style="@style/Widget.Material3.Button.OutlinedButton"/>
-        <TextView android:id="@+id/resultText" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:layout_marginTop="20dp"
-            android:padding="16dp" android:background="#FFFFFF"
-            android:text="Results will appear here." android:textColor="#17182C"
-            android:textSize="14sp"/>
-        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginTop="18dp" android:text="Methodology"
-            android:textColor="#17182C" android:textStyle="bold" android:textSize="16sp"/>
-        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:text="The experiment searches only the 65,536 values in a toy 16-bit domain. Random search samples that same domain without replacement. Results are illustrative and must not be extrapolated as a practical attack against 256-bit elliptic-curve wallet keys."
-            android:textColor="#72758A" android:textSize="13sp"/>
+            android:id="@+id/searchBitcoinButton"
+            android:layout_width="match_parent"
+            android:layout_height="58dp"
+            android:layout_marginTop="18dp"
+            android:text="بررسی آدرس بیت‌کوین"
+            android:textSize="16sp"
+            android:textStyle="bold"
+            android:textColor="#FFFFFF"
+            app:backgroundTint="#087FEA"
+
+
+        <ProgressBar
+            android:id="@+id/searchProgress"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:layout_marginTop="20dp"
+            android:visibility="gone"/>
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="28dp"
+            android:text="نتیجه بررسی"
+            android:textColor="#43D9FF"
+            android:textSize="18sp"
+            android:textStyle="bold"/>
+
+        <TextView
+            android:id="@+id/resultText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:padding="18dp"
+            android:background="#14223B"
+            android:text="هنوز آدرسی بررسی نشده است."
+            android:textColor="#FFFFFF"
+            android:textSize="14sp"
+            android:lineSpacingExtra="6dp"
+            android:textDirection="locale"/>
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="24dp"
+            android:text="نکته امنیتی"
+            android:textColor="#43D9FF"
+            android:textSize="16sp"
+            android:textStyle="bold"/>
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="فقط آدرس عمومی کیف پول را وارد کنید. کلید خصوصی و عبارت بازیابی هرگز لازم نیستند. اطلاعات از سرویس عمومی بلاکچین دریافت می‌شوند."
+            android:textColor="#A8B9D5"
+            android:textSize="13sp"/>
+
     </LinearLayout>
 </ScrollView>
