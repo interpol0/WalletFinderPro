@@ -14,6 +14,7 @@ import androidx.appcompat.app.AppCompatActivity;
 
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.textfield.TextInputEditText;
+import com.google.android.material.textfield.TextInputLayout;
 
 import org.json.JSONObject;
 
@@ -33,6 +34,7 @@ public class ResearchActivity extends AppCompatActivity {
     private ProgressBar searchProgress;
     private MaterialButton searchButton;
     private Spinner networkSpinner;
+    private TextInputLayout addressInputLayout;
 
     private final ExecutorService executor =
             Executors.newSingleThreadExecutor();
@@ -51,6 +53,7 @@ public class ResearchActivity extends AppCompatActivity {
         searchButton = findViewById(R.id.searchBitcoinButton);
 
         networkSpinner = findViewById(R.id.networkSpinner);
+        addressInputLayout = findViewById(R.id.addressInputLayout);
         String[] networks = {
                 "Bitcoin",
                 "Ethereum",
@@ -70,7 +73,52 @@ public class ResearchActivity extends AppCompatActivity {
         networkSpinner.setAdapter(adapter);
 
 
-        searchButton.setOnClickListener(v -> { if (networkSpinner.getSelectedItemPosition() != 0) { resultText.setText("این شبکه هنوز فعال نشده است. فعلاً فقط Bitcoin قابل بررسی است."); return; } searchBitcoin(); });
+        networkSpinner.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
+            @Override
+            public void onItemSelected(android.widget.AdapterView<?> parent, View view, int position, long id) {
+                updateAddressLabels(position);
+            }
+
+            @Override
+            public void onNothingSelected(android.widget.AdapterView<?> parent) {
+            }
+        });
+
+        searchButton.setOnClickListener(v -> {
+            if (networkSpinner.getSelectedItemPosition() != 0) {
+                resultText.setText("این شبکه هنوز فعال نشده است. فعلاً فقط Bitcoin قابل بررسی است.");
+                return;
+            }
+            searchBitcoin();
+        });
+    }
+
+
+    private void updateAddressLabels(int position) {
+        String[] titles = {
+            "آدرس عمومی بیت‌کوین", "آدرس عمومی اتریوم",
+            "آدرس عمومی BNB Smart Chain", "آدرس عمومی پالیگان",
+            "آدرس عمومی آوالانچ", "آدرس عمومی آربیتروم",
+            "آدرس عمومی آپتیمیزم", "آدرس عمومی بیس",
+            "آدرس عمومی ترون", "آدرس عمومی سولانا"
+        };
+
+        String[] hints = {
+            "آدرس BTC را وارد کنید", "آدرس ETH را وارد کنید",
+            "آدرس BNB را وارد کنید", "آدرس Polygon را وارد کنید",
+            "آدرس Avalanche را وارد کنید", "آدرس Arbitrum را وارد کنید",
+            "آدرس Optimism را وارد کنید", "آدرس Base را وارد کنید",
+            "آدرس TRON را وارد کنید", "آدرس Solana را وارد کنید"
+        };
+
+        String[] names = {
+            "بیت‌کوین", "اتریوم", "BNB", "پالیگان", "آوالانچ",
+            "آربیتروم", "آپتیمیزم", "بیس", "ترون", "سولانا"
+        };
+
+        addressInputLayout.setHint(titles[position]);
+        targetInput.setHint(hints[position]);
+        searchButton.setText("بررسی آدرس " + names[position]);
     }
 
     private void searchBitcoin() {
