@@ -5,8 +5,10 @@ import android.graphics.Color;
 import android.os.Bundle;
 import android.text.InputType;
 import android.view.Gravity;
+import android.view.ViewGroup;
 import android.widget.EditText;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -36,10 +38,15 @@ public class LoginActivity extends AppCompatActivity {
             return;
         }
 
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
+        scroll.setBackgroundColor(background);
+
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setGravity(Gravity.CENTER_HORIZONTAL);
-        root.setPadding(28, 40, 28, 30);
+        root.setPadding(28, 32, 28, 32);
+        root.setLayoutDirection(ViewGroup.LAYOUT_DIRECTION_RTL);
         root.setBackgroundColor(background);
 
         TextView title = new TextView(this);
@@ -60,6 +67,9 @@ public class LoginActivity extends AppCompatActivity {
 
         emailInput = new EditText(this);
         emailInput.setSingleLine(true);
+        emailInput.setLayoutDirection(ViewGroup.LAYOUT_DIRECTION_LTR);
+        emailInput.setGravity(Gravity.CENTER_VERTICAL | Gravity.RIGHT);
+        emailInput.setTextSize(16);
         emailInput.setHint("ایمیل");
         emailInput.setTextColor(white);
         emailInput.setHintTextColor(Color.LTGRAY);
@@ -73,6 +83,9 @@ public class LoginActivity extends AppCompatActivity {
 
         passwordInput = new EditText(this);
         passwordInput.setSingleLine(true);
+        passwordInput.setLayoutDirection(ViewGroup.LAYOUT_DIRECTION_LTR);
+        passwordInput.setGravity(Gravity.CENTER_VERTICAL | Gravity.RIGHT);
+        passwordInput.setTextSize(16);
         passwordInput.setHint("رمز عبور (حداقل ۶ کاراکتر)");
         passwordInput.setTextColor(white);
         passwordInput.setHintTextColor(Color.LTGRAY);
@@ -99,7 +112,10 @@ public class LoginActivity extends AppCompatActivity {
         root.addView(resetButton);
         resetButton.setOnClickListener(v -> resetPassword());
 
-        setContentView(root);
+        scroll.addView(root, new ScrollView.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+        setContentView(scroll);
     }
 
     private MaterialButton button(String text) {
