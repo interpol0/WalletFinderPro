@@ -318,10 +318,9 @@ public class ResearchActivity extends AppCompatActivity {
             String tokenName,
             String contractAddress) {
         try {
-            String encodedAddress = String.format(
-                    Locale.US, "%064s",
-                    walletAddress.substring(2).toLowerCase(Locale.US)
-            ).replace(' ', '0');
+            String encodedAddress =
+                    "000000000000000000000000"
+                    + walletAddress.substring(2).toLowerCase(Locale.US);
 
             String balanceHex = evmCall(
                     1,
