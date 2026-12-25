@@ -25,6 +25,12 @@ public class MainActivity extends AppCompatActivity {
         button.setOnClickListener(v -> startActivity(
                 new Intent(this, ResearchActivity.class)));
 
+        MaterialButton monitorButton =
+                findViewById(R.id.openWalletMonitor);
+
+        monitorButton.setOnClickListener(v -> startActivity(
+                new Intent(this, WalletMonitorActivity.class)));
+
         startWalletMonitoring();
     }
 

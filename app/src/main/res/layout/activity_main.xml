@@ -170,5 +170,17 @@
             android:textSize="12sp"
             android:gravity="center"/>
 
+    
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/openWalletMonitor"
+            android:layout_width="match_parent"
+            android:layout_height="55dp"
+            android:layout_marginTop="18dp"
+            android:text="مدیریت و پایش چند کیف پول"
+            android:textColor="#061426"
+            android:textStyle="bold"
+            app:backgroundTint="#42D9FF"
+            app:cornerRadius="14dp" />
+
     </LinearLayout>
 </ScrollView>

@@ -1,11 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
+    
     <application android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher"
         android:allowBackup="false"
         android:label="Wallet Finder Pro"
         android:supportsRtl="true"
         android:theme="@style/Theme.BestWalletFinder">
+        <activity android:name=".WalletMonitorActivity" android:exported="false" />
         <activity android:name=".ResearchActivity" android:exported="false" />
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter>
