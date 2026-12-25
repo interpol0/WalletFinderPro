@@ -19,68 +19,80 @@ import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Set;
 
 public class WalletMonitorWorker extends Worker {
 
     private static final String CHANNEL_ID = "wallet_transactions";
+    private static final int LIMIT = 50;
 
-    public WalletMonitorWorker(@NonNull Context context,
-                               @NonNull WorkerParameters params) {
+    public WalletMonitorWorker(
+            @NonNull Context context,
+            @NonNull WorkerParameters params) {
         super(context, params);
     }
 
     @NonNull
     @Override
     public Result doWork() {
-        try {
-            Context context = getApplicationContext();
+        Context context = getApplicationContext();
 
-            if (Build.VERSION.SDK_INT >= 33 &&
-                    context.checkSelfPermission(
-                    Manifest.permission.POST_NOTIFICATIONS)
-                    != PackageManager.PERMISSION_GRANTED) {
-                return Result.success();
-            }
+        if (Build.VERSION.SDK_INT >= 33 &&
+                context.checkSelfPermission(
+                        Manifest.permission.POST_NOTIFICATIONS)
+                        != PackageManager.PERMISSION_GRANTED) {
+            return Result.success();
+        }
 
-            NotificationManager manager =
-                    (NotificationManager) context.getSystemService(
-                    Context.NOTIFICATION_SERVICE);
+        NotificationManager manager =
+                (NotificationManager) context.getSystemService(
+                        Context.NOTIFICATION_SERVICE);
 
-            if (manager == null || !manager.areNotificationsEnabled()) {
-                return Result.success();
-            }
+        if (manager == null || !manager.areNotificationsEnabled()) {
+            return Result.success();
+        }
 
-            SharedPreferences prefs = context.getSharedPreferences(
-                    "wallet_monitor", Context.MODE_PRIVATE);
+        SharedPreferences prefs = context.getSharedPreferences(
+                "wallet_monitor", Context.MODE_PRIVATE);
 
-            SharedPreferences state = context.getSharedPreferences(
-                    "wallet_monitor_state", Context.MODE_PRIVATE);
+        SharedPreferences state = context.getSharedPreferences(
+                "wallet_monitor_state", Context.MODE_PRIVATE);
 
-            Set<String> wallets = prefs.getStringSet("wallets", null);
+        Set<String> wallets = prefs.getStringSet("wallets", null);
 
-            if (wallets == null || wallets.isEmpty()) {
-                return Result.success();
-            }
+        if (wallets == null || wallets.isEmpty()) {
+            return Result.success();
+        }
 
-            for (String item : new HashSet<>(wallets)) {
-                String[] parts = item.split("\\|", 2);
+        boolean retryNeeded = false;
 
-                if (parts.length != 2 || !"0".equals(parts[0])) {
+        for (String item : new HashSet<>(wallets)) {
+            String[] parts = item.split("\\|", 2);
+
+            if (parts.length != 2) continue;
+
+            try {
+                int network = Integer.parseInt(parts[0]);
+                String address = parts[1];
+
+                Map<String, String> transactions;
+
+                if (network == 0) {
+                    transactions = fetchBitcoin(address);
+                } else if (network == 1) {
+                    transactions = fetchEvm(address, 1);
+                } else if (network == 4) {
+                    transactions = fetchEvm(address, 43114);
+                } else {
                     continue;
                 }
 
-                String address = parts[1];
-                String key = "btc_" + address;
-
-                JSONArray txs = fetchTransactions(address);
-                Set<String> current = new HashSet<>();
-
-                for (int i = 0; i < txs.length(); i++) {
-                    String txid = txs.getJSONObject(i).optString("txid", "");
-                    if (!txid.isEmpty()) current.add(txid);
-                }
+                String key = "network_" + network + "_" + address;
+                Set<String> current = new HashSet<>(
+                        transactions.keySet());
 
                 if (!state.getBoolean(key + "_ready", false)) {
                     state.edit()
@@ -91,87 +103,196 @@ public class WalletMonitorWorker extends Worker {
                 }
 
                 Set<String> previous = new HashSet<>(
-                        state.getStringSet(key + "_txids", new HashSet<>()));
+                        state.getStringSet(
+                                key + "_txids", new HashSet<>()));
 
-                for (int i = 0; i < txs.length(); i++) {
-                    JSONObject tx = txs.getJSONObject(i);
-                    String txid = tx.optString("txid", "");
+                for (Map.Entry<String, String> tx :
+                        transactions.entrySet()) {
+
+                    String txid = tx.getKey();
 
                     if (txid.isEmpty() || previous.contains(txid)) {
                         continue;
                     }
 
-                    String direction = getDirection(tx, address);
-                    String shortId = txid.substring(0,
-                            Math.min(12, txid.length()));
-
-                    Notification notification;
-
-                    if (Build.VERSION.SDK_INT >= 26) {
-                        notification = new Notification.Builder(
-                                context, CHANNEL_ID)
-                                .setSmallIcon(android.R.drawable.stat_notify_sync)
-                                .setContentTitle("تراکنش جدید Bitcoin")
-                                .setContentText(direction + " | " + shortId)
-                                .setStyle(new Notification.BigTextStyle()
-                                        .bigText(direction + "\nشناسه: " + txid))
-                                .setAutoCancel(true)
-                                .build();
-                    } else {
-                        notification = new Notification.Builder(context)
-                                .setSmallIcon(android.R.drawable.stat_notify_sync)
-                                .setContentTitle("تراکنش جدید Bitcoin")
-                                .setContentText(direction + " | " + shortId)
-                                .setAutoCancel(true)
-                                .build();
-                    }
-
-                    manager.notify(txid.hashCode(), notification);
+                    sendNotification(
+                            manager,
+                            context,
+                            networkName(network),
+                            tx.getValue(),
+                            txid
+                    );
                 }
 
-                state.edit().putStringSet(key + "_txids", current).apply();
+                state.edit()
+                        .putStringSet(key + "_txids", current)
+                        .apply();
+
+            } catch (Exception e) {
+                retryNeeded = true;
+            }
+        }
+
+        return retryNeeded ? Result.retry() : Result.success();
+    }
+
+    private Map<String, String> fetchBitcoin(String address)
+            throws Exception {
+
+        String url = "https://blockstream.info/api/address/"
+                + address + "/txs";
+
+        JSONArray txs = new JSONArray(httpGet(url));
+
+        Map<String, String> result = new HashMap<>();
+
+        for (int i = 0; i < txs.length(); i++) {
+            JSONObject tx = txs.getJSONObject(i);
+
+            String txid = tx.optString("txid", "");
+
+            if (!txid.isEmpty()) {
+                result.put(
+                        txid,
+                        getBitcoinDirection(tx, address)
+                );
+            }
+        }
+
+        return result;
+    }
+
+    private Map<String, String> fetchEvm(
+            String address, int chainId) throws Exception {
+
+        String base = "https://api.routescan.io/v2/network/"
+                + "mainnet/evm/" + chainId + "/etherscan/api";
+
+        String common = "?module=account&address=" + address
+                + "&page=1&offset=" + LIMIT + "&sort=desc";
+
+        Map<String, String> result = new HashMap<>();
+
+        JSONArray normal = fetchEvmList(
+                base + common + "&action=txlist");
+
+        addEvmTransactions(result, normal, address);
+
+        JSONArray tokens = fetchEvmList(
+                base + common + "&action=tokentx");
+
+        addEvmTransactions(result, tokens, address);
+
+        return result;
+    }
+
+    private JSONArray fetchEvmList(String url) throws Exception {
+        JSONObject response = new JSONObject(httpGet(url));
+
+        String status = response.optString("status", "");
+
+        if ("1".equals(status)) {
+            return response.optJSONArray("result") != null
+                    ? response.getJSONArray("result")
+                    : new JSONArray();
+        }
+
+        String message = response.optString("message", "");
+        String result = response.optString("result", "");
+
+        if (message.toLowerCase().contains("no transactions")
+                || result.toLowerCase().contains("no transactions")) {
+            return new JSONArray();
+        }
+
+        if ("0".equals(status) && response.isNull("result")) {
+            return new JSONArray();
+        }
+
+        throw new Exception("EVM history API error: " + message);
+    }
+
+    private void addEvmTransactions(
+            Map<String, String> result,
+            JSONArray txs,
+            String address) {
+
+        for (int i = 0; i < txs.length(); i++) {
+            JSONObject tx = txs.optJSONObject(i);
+            if (tx == null) continue;
+
+            String hash = tx.optString("hash", "");
+            String from = tx.optString("from", "");
+            String to = tx.optString("to", "");
+
+            if (hash.isEmpty()) continue;
+
+            boolean incoming = address.equalsIgnoreCase(to);
+            boolean outgoing = address.equalsIgnoreCase(from);
+
+            String direction;
+
+            if (incoming && outgoing) {
+                direction = "تراکنش ورودی و خروجی";
+            } else if (incoming) {
+                direction = "تراکنش ورودی";
+            } else if (outgoing) {
+                direction = "تراکنش خروجی";
+            } else {
+                direction = "فعالیت مرتبط با کیف پول";
             }
 
-            return Result.success();
+            String old = result.get(hash);
 
-        } catch (Exception e) {
-            return Result.retry();
+            if (old != null && !old.equals(direction)) {
+                direction = "تراکنش ورودی و خروجی";
+            }
+
+            result.put(hash, direction);
         }
     }
 
-    private JSONArray fetchTransactions(String address) throws Exception {
-        URL url = new URL(
-                "https://blockstream.info/api/address/" + address + "/txs");
-
+    private String httpGet(String address) throws Exception {
         HttpURLConnection connection =
-                (HttpURLConnection) url.openConnection();
+                (HttpURLConnection) new URL(address).openConnection();
 
         connection.setRequestMethod("GET");
         connection.setConnectTimeout(15000);
-        connection.setReadTimeout(15000);
+        connection.setReadTimeout(20000);
+        connection.setRequestProperty("Accept", "application/json");
+        connection.setRequestProperty(
+                "User-Agent", "WalletFinderPro/1.1");
 
         try {
-            if (connection.getResponseCode() != 200) {
-                throw new Exception("Bitcoin API request failed");
+            int code = connection.getResponseCode();
+
+            if (code != 200) {
+                throw new Exception("HTTP error: " + code);
             }
 
-            StringBuilder result = new StringBuilder();
+            StringBuilder response = new StringBuilder();
 
             try (BufferedReader reader = new BufferedReader(
-                    new InputStreamReader(connection.getInputStream()))) {
+                    new InputStreamReader(
+                            connection.getInputStream()))) {
+
                 String line;
+
                 while ((line = reader.readLine()) != null) {
-                    result.append(line);
+                    response.append(line);
                 }
             }
 
-            return new JSONArray(result.toString());
+            return response.toString();
+
         } finally {
             connection.disconnect();
         }
     }
 
-    private String getDirection(JSONObject tx, String address) {
+    private String getBitcoinDirection(
+            JSONObject tx, String address) {
+
         boolean incoming = false;
         boolean outgoing = false;
 
@@ -180,6 +301,7 @@ public class WalletMonitorWorker extends Worker {
         if (inputs != null) {
             for (int i = 0; i < inputs.length(); i++) {
                 JSONObject input = inputs.optJSONObject(i);
+
                 if (input == null) continue;
 
                 JSONObject prevout = input.optJSONObject("prevout");
@@ -207,6 +329,54 @@ public class WalletMonitorWorker extends Worker {
         if (incoming && outgoing) return "تراکنش ورودی و خروجی";
         if (incoming) return "تراکنش ورودی";
         if (outgoing) return "تراکنش خروجی";
+
         return "فعالیت مرتبط با کیف پول";
+    }
+
+    private String networkName(int network) {
+        switch (network) {
+            case 0: return "Bitcoin";
+            case 1: return "Ethereum";
+            case 4: return "Avalanche";
+            default: return "Blockchain";
+        }
+    }
+
+    private void sendNotification(
+            NotificationManager manager,
+            Context context,
+            String network,
+            String direction,
+            String txid) {
+
+        String shortId = txid.substring(
+                0, Math.min(12, txid.length()));
+
+        Notification notification;
+
+        if (Build.VERSION.SDK_INT >= 26) {
+            notification = new Notification.Builder(
+                    context, CHANNEL_ID)
+                    .setSmallIcon(
+                            android.R.drawable.stat_notify_sync)
+                    .setContentTitle("تراکنش جدید " + network)
+                    .setContentText(direction + " | " + shortId)
+                    .setStyle(new Notification.BigTextStyle()
+                            .bigText(
+                                    direction + "\nشناسه تراکنش:\n"
+                                            + txid))
+                    .setAutoCancel(true)
+                    .build();
+        } else {
+            notification = new Notification.Builder(context)
+                    .setSmallIcon(
+                            android.R.drawable.stat_notify_sync)
+                    .setContentTitle("تراکنش جدید " + network)
+                    .setContentText(direction + " | " + shortId)
+                    .setAutoCancel(true)
+                    .build();
+        }
+
+        manager.notify(txid.hashCode(), notification);
     }
 }
