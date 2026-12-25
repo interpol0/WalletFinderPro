@@ -254,6 +254,9 @@ public class ResearchActivity extends AppCompatActivity {
                 + "موجودی ساتوشی: "
                 + String.format(Locale.US, "%,d", balance) + "\n\n"
                 + "تعداد تراکنش‌ها: " + transactions
+                + "\n\nارزش تقریبی دلاری: "
+                + usdLine(
+                        BigDecimal.valueOf(balance).movePointLeft(8), "BTC")
                 + "\n\nمنبع: Blockstream API";
     }
 
@@ -295,6 +298,9 @@ public class ResearchActivity extends AppCompatActivity {
                 .append(" ").append(coins[network])
                 .append("\n\nتعداد تراکنش‌های خروجی ثبت‌شده (Nonce): ")
                 .append(nonce);
+
+        report.append("\n\nارزش تقریبی دلاری: ")
+                .append(usdLine(balance, coins[network]));
 
         if (network == 1) {
             report.append("\n\nموجودی توکن‌ها:");
@@ -391,6 +397,36 @@ public class ResearchActivity extends AppCompatActivity {
         return value;
     }
 
+    private String usdLine(BigDecimal amount, String symbol) {
+        try {
+            String id;
+            switch (symbol) {
+                case "BTC": id = "bitcoin"; break;
+                case "ETH": id = "ethereum"; break;
+                case "BNB": id = "binancecoin"; break;
+                case "POL": id = "polygon-ecosystem-token"; break;
+                case "AVAX": id = "avalanche-2"; break;
+                case "TRX": id = "tron"; break;
+                default: return "قیمت این ارز در دسترس نیست";
+            }
+
+            String url = "https://api.coingecko.com/api/v3/simple/price"
+                    + "?ids=" + id + "&vs_currencies=usd";
+
+            JSONObject data = new JSONObject(httpGet(url));
+            BigDecimal price = new BigDecimal(
+                    data.getJSONObject(id).getString("usd")
+            );
+
+            BigDecimal value = amount.multiply(price);
+            return "$" + value.setScale(2, RoundingMode.HALF_UP)
+                    .toPlainString();
+
+        } catch (Exception e) {
+            return "قیمت فعلاً در دسترس نیست";
+        }
+    }
+
     private String searchSolana(String address) throws Exception {
         JSONObject request = new JSONObject();
         request.put("jsonrpc", "2.0");
@@ -461,6 +497,7 @@ public class ResearchActivity extends AppCompatActivity {
                 + " TRX\n\n"
                 + "موجودی Sun: "
                 + String.format(Locale.US, "%,d", sun)
+                + "\n\nارزش تقریبی دلاری: " + usdLine(trx, "TRX")
                 + "\n\nمنبع: TronGrid API\n"
                 + "توجه: در صورت محدودیت دسترسی سرویس، "
                 + "ممکن است درخواست ناموفق شود.";
