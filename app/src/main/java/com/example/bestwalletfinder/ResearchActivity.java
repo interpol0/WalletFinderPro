@@ -284,16 +284,76 @@ public class ResearchActivity extends AppCompatActivity {
 
         BigInteger nonce = new BigInteger(nonceHex.substring(2), 16);
 
-        return "نتیجه بررسی واقعی " + networks[network] + "\n\n"
-                + "آدرس:\n" + address + "\n\n"
-                + "موجودی: "
-                + balance.stripTrailingZeros().toPlainString()
-                + " " + coins[network] + "\n\n"
-                + "تعداد تراکنش‌های خروجی ثبت‌شده (Nonce): "
-                + nonce.toString() + "\n\n"
-                + "توجه: Nonce تعداد تراکنش‌های خروجی است، "
-                + "نه تعداد کل تراکنش‌های آدرس.\n\n"
-                + "منبع: RPC شبکه " + networks[network];
+
+        StringBuilder report = new StringBuilder();
+        report.append("نتیجه بررسی واقعی ")
+                .append(networks[network])
+                .append("\n\nآدرس:\n")
+                .append(address)
+                .append("\n\nموجودی: ")
+                .append(balance.stripTrailingZeros().toPlainString())
+                .append(" ").append(coins[network])
+                .append("\n\nتعداد تراکنش‌های خروجی ثبت‌شده (Nonce): ")
+                .append(nonce);
+
+        if (network == 1) {
+            report.append("\n\nموجودی توکن‌ها:");
+            appendErc20Balance(report, address, "USDT",
+                    "0xdAC17F958D2ee523a2206206994597C13D831ec7");
+            appendErc20Balance(report, address, "USDC",
+                    "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48");
+        } else {
+            report.append("\n\nنمایش توکن‌های این شبکه در نسخه بعدی فعال می‌شود.");
+        }
+
+        report.append("\n\nمنبع: RPC شبکه ").append(networks[network]);
+        return report.toString();
+
+    }
+
+
+    private void appendErc20Balance(
+            StringBuilder report,
+            String walletAddress,
+            String tokenName,
+            String contractAddress) {
+        try {
+            String encodedAddress = String.format(
+                    Locale.US, "%064s",
+                    walletAddress.substring(2).toLowerCase(Locale.US)
+            ).replace(' ', '0');
+
+            String balanceHex = evmCall(
+                    1,
+                    "eth_call",
+                    new JSONArray()
+                            .put(new JSONObject()
+                                    .put("to", contractAddress)
+                                    .put("data", "0x70a08231" + encodedAddress))
+                            .put("latest")
+            );
+
+            String decimalsHex = evmCall(
+                    1,
+                    "eth_call",
+                    new JSONArray()
+                            .put(new JSONObject()
+                                    .put("to", contractAddress)
+                                    .put("data", "0x313ce567"))
+                            .put("latest")
+            );
+
+            BigInteger raw = new BigInteger(balanceHex.substring(2), 16);
+            int decimals = new BigInteger(decimalsHex.substring(2), 16).intValueExact();
+            BigDecimal amount = new BigDecimal(raw).movePointLeft(decimals);
+
+            report.append("\n").append(tokenName).append(": ")
+                    .append(amount.stripTrailingZeros().toPlainString());
+
+        } catch (Exception e) {
+            report.append("\n").append(tokenName)
+                    .append(": دریافت اطلاعات ناموفق بود");
+        }
     }
 
     private String evmCall(
