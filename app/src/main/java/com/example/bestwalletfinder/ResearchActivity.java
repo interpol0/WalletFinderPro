@@ -4,11 +4,11 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.View;
-import android.widget.ProgressBar;
+import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
+import android.widget.ProgressBar;
 import android.widget.Spinner;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
 
@@ -16,13 +16,19 @@ import com.google.android.material.button.MaterialButton;
 import com.google.android.material.textfield.TextInputEditText;
 import com.google.android.material.textfield.TextInputLayout;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.BufferedReader;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.io.OutputStream;
+import java.math.BigDecimal;
+import java.math.BigInteger;
+import java.math.RoundingMode;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -42,6 +48,46 @@ public class ResearchActivity extends AppCompatActivity {
     private final Handler mainHandler =
             new Handler(Looper.getMainLooper());
 
+    private final String[] networks = {
+            "Bitcoin", "Ethereum", "BNB Smart Chain",
+            "Polygon", "Avalanche", "Arbitrum",
+            "Optimism", "Base", "Tron", "Solana"
+    };
+
+    private final String[] titles = {
+            "آدرس عمومی بیت‌کوین", "آدرس عمومی اتریوم",
+            "آدرس عمومی BNB Smart Chain", "آدرس عمومی پالیگان",
+            "آدرس عمومی آوالانچ", "آدرس عمومی آربیتروم",
+            "آدرس عمومی آپتیمیزم", "آدرس عمومی بیس",
+            "آدرس عمومی ترون", "آدرس عمومی سولانا"
+    };
+
+    private final String[] hints = {
+            "آدرس BTC را وارد کنید", "آدرس ETH را وارد کنید",
+            "آدرس BNB را وارد کنید", "آدرس Polygon را وارد کنید",
+            "آدرس Avalanche را وارد کنید", "آدرس Arbitrum را وارد کنید",
+            "آدرس Optimism را وارد کنید", "آدرس Base را وارد کنید",
+            "آدرس TRON را وارد کنید", "آدرس Solana را وارد کنید"
+    };
+
+    private final String[] coins = {
+            "BTC", "ETH", "BNB", "POL",
+            "AVAX", "ETH", "ETH", "ETH", "TRX", "SOL"
+    };
+
+    private final String[] rpcUrls = {
+            "",
+            "https://ethereum-rpc.publicnode.com",
+            "https://bsc-rpc.publicnode.com",
+            "https://polygon-bor-rpc.publicnode.com",
+            "https://avalanche-c-chain-rpc.publicnode.com",
+            "https://arbitrum-one-rpc.publicnode.com",
+            "https://optimism-rpc.publicnode.com",
+            "https://base-rpc.publicnode.com",
+            "",
+            "https://api.mainnet-beta.solana.com"
+    };
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -51,184 +97,398 @@ public class ResearchActivity extends AppCompatActivity {
         resultText = findViewById(R.id.resultText);
         searchProgress = findViewById(R.id.searchProgress);
         searchButton = findViewById(R.id.searchBitcoinButton);
-
         networkSpinner = findViewById(R.id.networkSpinner);
         addressInputLayout = findViewById(R.id.addressInputLayout);
-        String[] networks = {
-                "Bitcoin",
-                "Ethereum",
-                "BNB Smart Chain",
-                "Polygon",
-                "Avalanche",
-                "Arbitrum",
-                "Optimism",
-                "Base",
-                "Tron",
-                "Solana"
-        };
+
         ArrayAdapter<String> adapter = new ArrayAdapter<>(
-                this, android.R.layout.simple_spinner_item, networks);
+                this,
+                android.R.layout.simple_spinner_item,
+                networks
+        );
         adapter.setDropDownViewResource(
-                android.R.layout.simple_spinner_dropdown_item);
+                android.R.layout.simple_spinner_dropdown_item
+        );
         networkSpinner.setAdapter(adapter);
 
+        networkSpinner.setOnItemSelectedListener(
+                new AdapterView.OnItemSelectedListener() {
+                    @Override
+                    public void onItemSelected(
+                            AdapterView<?> parent,
+                            View view,
+                            int position,
+                            long id) {
+                        updateAddressLabels(position);
+                    }
 
-        networkSpinner.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
-            @Override
-            public void onItemSelected(android.widget.AdapterView<?> parent, View view, int position, long id) {
-                updateAddressLabels(position);
-            }
+                    @Override
+                    public void onNothingSelected(AdapterView<?> parent) {
+                    }
+                }
+        );
 
-            @Override
-            public void onNothingSelected(android.widget.AdapterView<?> parent) {
-            }
-        });
-
-        searchButton.setOnClickListener(v -> {
-            if (networkSpinner.getSelectedItemPosition() != 0) {
-                resultText.setText("این شبکه هنوز فعال نشده است. فعلاً فقط Bitcoin قابل بررسی است.");
-                return;
-            }
-            searchBitcoin();
-        });
+        searchButton.setOnClickListener(v -> startSearch());
     }
 
-
     private void updateAddressLabels(int position) {
-        String[] titles = {
-            "آدرس عمومی بیت‌کوین", "آدرس عمومی اتریوم",
-            "آدرس عمومی BNB Smart Chain", "آدرس عمومی پالیگان",
-            "آدرس عمومی آوالانچ", "آدرس عمومی آربیتروم",
-            "آدرس عمومی آپتیمیزم", "آدرس عمومی بیس",
-            "آدرس عمومی ترون", "آدرس عمومی سولانا"
-        };
-
-        String[] hints = {
-            "آدرس BTC را وارد کنید", "آدرس ETH را وارد کنید",
-            "آدرس BNB را وارد کنید", "آدرس Polygon را وارد کنید",
-            "آدرس Avalanche را وارد کنید", "آدرس Arbitrum را وارد کنید",
-            "آدرس Optimism را وارد کنید", "آدرس Base را وارد کنید",
-            "آدرس TRON را وارد کنید", "آدرس Solana را وارد کنید"
-        };
-
-        String[] names = {
-            "بیت‌کوین", "اتریوم", "BNB", "پالیگان", "آوالانچ",
-            "آربیتروم", "آپتیمیزم", "بیس", "ترون", "سولانا"
-        };
-
         addressInputLayout.setHint(titles[position]);
         targetInput.setHint(hints[position]);
+
+        String[] names = {
+                "بیت‌کوین", "اتریوم", "BNB", "پالیگان",
+                "آوالانچ", "آربیتروم", "آپتیمیزم", "بیس",
+                "ترون", "سولانا"
+        };
+
         searchButton.setText("بررسی آدرس " + names[position]);
     }
 
-    private void searchBitcoin() {
+    private void startSearch() {
         String address = targetInput.getText() == null
                 ? ""
                 : targetInput.getText().toString().trim();
 
+        int network = networkSpinner.getSelectedItemPosition();
+
         if (address.isEmpty()) {
-            targetInput.setError("آدرس بیت‌کوین را وارد کنید");
+            targetInput.setError("آدرس عمومی را وارد کنید");
             return;
         }
 
-        if (address.length() < 26 || address.length() > 90) {
-            targetInput.setError("طول آدرس صحیح نیست");
+        if (!isValidAddress(network, address)) {
+            targetInput.setError("قالب آدرس با شبکه انتخاب‌شده سازگار نیست");
             return;
         }
 
         searchButton.setEnabled(false);
         searchProgress.setVisibility(View.VISIBLE);
-        resultText.setText("در حال دریافت اطلاعات بلاکچین...");
+        resultText.setText("در حال دریافت اطلاعات واقعی بلاکچین...");
 
         executor.execute(() -> {
             try {
-                String apiUrl =
-                        "https://blockstream.info/api/address/" + address;
+                String result;
 
-                URL url = new URL(apiUrl);
-                HttpURLConnection connection =
-                        (HttpURLConnection) url.openConnection();
-
-                connection.setRequestMethod("GET");
-                connection.setConnectTimeout(15000);
-                connection.setReadTimeout(15000);
-
-                int responseCode = connection.getResponseCode();
-
-                if (responseCode != 200) {
-                    throw new Exception(
-                            "آدرس نامعتبر است یا سرویس پاسخ مناسبی نداد. کد: "
-                                    + responseCode);
+                switch (network) {
+                    case 0:
+                        result = searchBitcoin(address);
+                        break;
+                    case 1:
+                    case 2:
+                    case 3:
+                    case 4:
+                    case 5:
+                    case 6:
+                    case 7:
+                        result = searchEvm(network, address);
+                        break;
+                    case 8:
+                        result = searchTron(address);
+                        break;
+                    case 9:
+                        result = searchSolana(address);
+                        break;
+                    default:
+                        throw new Exception("شبکه انتخاب‌شده پشتیبانی نمی‌شود");
                 }
-
-                StringBuilder response = new StringBuilder();
-
-                try (InputStream input = connection.getInputStream();
-                     BufferedReader reader = new BufferedReader(
-                             new InputStreamReader(input))) {
-
-                    String line;
-                    while ((line = reader.readLine()) != null) {
-                        response.append(line);
-                    }
-                } finally {
-                    connection.disconnect();
-                }
-
-                JSONObject data =
-                        new JSONObject(response.toString());
-
-                JSONObject chain =
-                        data.getJSONObject("chain_stats");
-
-                JSONObject mempool =
-                        data.getJSONObject("mempool_stats");
-
-                long received =
-                        chain.getLong("funded_txo_sum")
-                        + mempool.getLong("funded_txo_sum");
-
-                long spent =
-                        chain.getLong("spent_txo_sum")
-                        + mempool.getLong("spent_txo_sum");
-
-                long balanceSats = received - spent;
-
-                double balanceBTC = balanceSats / 100000000.0;
-
-                int transactions =
-                        chain.getInt("tx_count")
-                        + mempool.getInt("tx_count");
-
-                String result = String.format(
-                        Locale.US,
-                        "نتیجه بررسی کیف پول بیت‌کوین\n\n"
-                        + "آدرس:\n%s\n\n"
-                        + "موجودی: %.8f BTC\n\n"
-                        + "موجودی ساتوشی: %,d\n\n"
-                        + "تعداد تراکنش‌ها: %d\n\n"
-                        + "وضعیت: اطلاعات با موفقیت دریافت شد",
-                        address,
-                        balanceBTC,
-                        balanceSats,
-                        transactions
-                );
 
                 mainHandler.post(() -> showResult(result));
 
             } catch (Exception e) {
                 String message = e.getMessage();
-
-                if (message == null) {
+                if (message == null || message.trim().isEmpty()) {
                     message = "خطای نامشخص در دریافت اطلاعات";
                 }
 
                 String error = "دریافت اطلاعات ناموفق بود:\n\n" + message;
-
                 mainHandler.post(() -> showResult(error));
-
             }
         });
+    }
+
+    private boolean isValidAddress(int network, String address) {
+        if (network >= 1 && network <= 7) {
+            return address.matches("(?i)^0x[0-9a-f]{40}$");
+        }
+
+        if (network == 8) {
+            return address.matches("^T[1-9A-HJ-NP-Za-km-z]{33}$");
+        }
+
+        if (network == 9) {
+            return address.matches("^[1-9A-HJ-NP-Za-km-z]{32,44}$");
+        }
+
+        if (network == 0) {
+            return address.matches(
+                    "^(bc1[ac-hj-np-z02-9]{11,87}|[13][a-km-zA-HJ-NP-Z1-9]{25,34})$"
+            );
+        }
+
+        return false;
+    }
+
+    private String searchBitcoin(String address) throws Exception {
+        JSONObject data = new JSONObject(
+                httpGet("https://blockstream.info/api/address/" + address)
+        );
+
+        JSONObject chain = data.getJSONObject("chain_stats");
+        JSONObject mempool = data.getJSONObject("mempool_stats");
+
+        long received = chain.getLong("funded_txo_sum")
+                + mempool.getLong("funded_txo_sum");
+
+        long spent = chain.getLong("spent_txo_sum")
+                + mempool.getLong("spent_txo_sum");
+
+        long balance = received - spent;
+
+        int transactions = chain.getInt("tx_count")
+                + mempool.getInt("tx_count");
+
+        return "نتیجه بررسی واقعی بیت‌کوین\n\n"
+                + "آدرس:\n" + address + "\n\n"
+                + "موجودی: "
+                + String.format(Locale.US, "%.8f BTC",
+                balance / 100000000.0) + "\n\n"
+                + "موجودی ساتوشی: "
+                + String.format(Locale.US, "%,d", balance) + "\n\n"
+                + "تعداد تراکنش‌ها: " + transactions
+                + "\n\nمنبع: Blockstream API";
+    }
+
+    private String searchEvm(int network, String address)
+            throws Exception {
+
+        String balanceHex = evmCall(
+                network,
+                "eth_getBalance",
+                new JSONArray()
+                        .put(address)
+                        .put("latest")
+        );
+
+        String nonceHex = evmCall(
+                network,
+                "eth_getTransactionCount",
+                new JSONArray()
+                        .put(address)
+                        .put("latest")
+        );
+
+        BigInteger wei = new BigInteger(balanceHex.substring(2), 16);
+
+        BigDecimal balance = new BigDecimal(wei)
+                .divide(new BigDecimal("1000000000000000000"),
+                        18, RoundingMode.DOWN);
+
+        BigInteger nonce = new BigInteger(nonceHex.substring(2), 16);
+
+        return "نتیجه بررسی واقعی " + networks[network] + "\n\n"
+                + "آدرس:\n" + address + "\n\n"
+                + "موجودی: "
+                + balance.stripTrailingZeros().toPlainString()
+                + " " + coins[network] + "\n\n"
+                + "تعداد تراکنش‌های خروجی ثبت‌شده (Nonce): "
+                + nonce.toString() + "\n\n"
+                + "توجه: Nonce تعداد تراکنش‌های خروجی است، "
+                + "نه تعداد کل تراکنش‌های آدرس.\n\n"
+                + "منبع: RPC شبکه " + networks[network];
+    }
+
+    private String evmCall(
+            int network,
+            String method,
+            JSONArray params
+    ) throws Exception {
+
+        JSONObject request = new JSONObject();
+        request.put("jsonrpc", "2.0");
+        request.put("id", 1);
+        request.put("method", method);
+        request.put("params", params);
+
+        JSONObject response = new JSONObject(
+                httpPost(rpcUrls[network], request.toString())
+        );
+
+        if (response.has("error")) {
+            throw new Exception(
+                    response.getJSONObject("error").optString(
+                            "message", "خطای RPC شبکه"
+                    )
+            );
+        }
+
+        String value = response.optString("result", "");
+
+        if (value.isEmpty() || value.equals("null")) {
+            throw new Exception("پاسخ RPC فاقد نتیجه معتبر است");
+        }
+
+        return value;
+    }
+
+    private String searchSolana(String address) throws Exception {
+        JSONObject request = new JSONObject();
+        request.put("jsonrpc", "2.0");
+        request.put("id", 1);
+        request.put("method", "getBalance");
+
+        JSONArray params = new JSONArray();
+        params.put(address);
+
+        JSONObject options = new JSONObject();
+        options.put("commitment", "confirmed");
+        params.put(options);
+
+        request.put("params", params);
+
+        JSONObject response = new JSONObject(
+                httpPost(rpcUrls[9], request.toString())
+        );
+
+        if (response.has("error")) {
+            throw new Exception(
+                    response.getJSONObject("error").optString(
+                            "message", "خطای RPC سولانا"
+                    )
+            );
+        }
+
+        long lamports = response.getJSONObject("result")
+                .getLong("value");
+
+        BigDecimal sol = BigDecimal.valueOf(lamports)
+                .divide(new BigDecimal("1000000000"),
+                        9, RoundingMode.DOWN);
+
+        return "نتیجه بررسی واقعی Solana\n\n"
+                + "آدرس:\n" + address + "\n\n"
+                + "موجودی: "
+                + sol.stripTrailingZeros().toPlainString()
+                + " SOL\n\n"
+                + "واحد خام: "
+                + String.format(Locale.US, "%,d", lamports)
+                + " Lamports\n\n"
+                + "منبع: Solana Mainnet RPC";
+    }
+
+    private String searchTron(String address) throws Exception {
+        String response = httpGet(
+                "https://api.trongrid.io/v1/accounts/" + address
+        );
+
+        JSONObject data = new JSONObject(response);
+        JSONArray accounts = data.optJSONArray("data");
+
+        long sun = 0;
+
+        if (accounts != null && accounts.length() > 0) {
+            sun = accounts.getJSONObject(0).optLong("balance", 0);
+        }
+
+        BigDecimal trx = BigDecimal.valueOf(sun)
+                .divide(new BigDecimal("1000000"),
+                        6, RoundingMode.DOWN);
+
+        return "نتیجه بررسی واقعی TRON\n\n"
+                + "آدرس:\n" + address + "\n\n"
+                + "موجودی: "
+                + trx.stripTrailingZeros().toPlainString()
+                + " TRX\n\n"
+                + "موجودی Sun: "
+                + String.format(Locale.US, "%,d", sun)
+                + "\n\nمنبع: TronGrid API\n"
+                + "توجه: در صورت محدودیت دسترسی سرویس، "
+                + "ممکن است درخواست ناموفق شود.";
+    }
+
+    private String httpGet(String urlString) throws Exception {
+        HttpURLConnection connection = null;
+
+        try {
+            connection = (HttpURLConnection)
+                    new URL(urlString).openConnection();
+
+            connection.setRequestMethod("GET");
+            connection.setConnectTimeout(20000);
+            connection.setReadTimeout(20000);
+            connection.setRequestProperty("Accept", "application/json");
+
+            return readResponse(connection);
+
+        } finally {
+            if (connection != null) {
+                connection.disconnect();
+            }
+        }
+    }
+
+    private String httpPost(String urlString, String body)
+            throws Exception {
+
+        HttpURLConnection connection = null;
+
+        try {
+            connection = (HttpURLConnection)
+                    new URL(urlString).openConnection();
+
+            connection.setRequestMethod("POST");
+            connection.setConnectTimeout(20000);
+            connection.setReadTimeout(20000);
+            connection.setDoOutput(true);
+            connection.setRequestProperty(
+                    "Content-Type", "application/json"
+            );
+            connection.setRequestProperty(
+                    "Accept", "application/json"
+            );
+
+            try (OutputStream output = connection.getOutputStream()) {
+                output.write(body.getBytes(StandardCharsets.UTF_8));
+            }
+
+            return readResponse(connection);
+
+        } finally {
+            if (connection != null) {
+                connection.disconnect();
+            }
+        }
+    }
+
+    private String readResponse(HttpURLConnection connection)
+            throws Exception {
+
+        int code = connection.getResponseCode();
+
+        InputStream stream = code >= 200 && code < 300
+                ? connection.getInputStream()
+                : connection.getErrorStream();
+
+        StringBuilder response = new StringBuilder();
+
+        if (stream != null) {
+            try (BufferedReader reader = new BufferedReader(
+                    new InputStreamReader(
+                            stream, StandardCharsets.UTF_8))) {
+
+                String line;
+                while ((line = reader.readLine()) != null) {
+                    response.append(line);
+                }
+            }
+        }
+
+        if (code < 200 || code >= 300) {
+            throw new Exception(
+                    "خطای HTTP " + code + ": "
+                            + response
+            );
+        }
+
+        return response.toString();
     }
 
     private void showResult(String result) {
