@@ -59,6 +59,7 @@
             android:textStyle="bold"
             android:textColor="#FFFFFF"
             app:backgroundTint="#087FEA"
+            />
 
 
         <ProgressBar
