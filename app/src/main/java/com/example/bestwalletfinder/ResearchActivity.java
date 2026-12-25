@@ -5,6 +5,8 @@ import android.os.Handler;
 import android.os.Looper;
 import android.view.View;
 import android.widget.ProgressBar;
+import android.widget.ArrayAdapter;
+import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -30,6 +32,7 @@ public class ResearchActivity extends AppCompatActivity {
     private TextView resultText;
     private ProgressBar searchProgress;
     private MaterialButton searchButton;
+    private Spinner networkSpinner;
 
     private final ExecutorService executor =
             Executors.newSingleThreadExecutor();
@@ -47,7 +50,27 @@ public class ResearchActivity extends AppCompatActivity {
         searchProgress = findViewById(R.id.searchProgress);
         searchButton = findViewById(R.id.searchBitcoinButton);
 
-        searchButton.setOnClickListener(v -> searchBitcoin());
+        networkSpinner = findViewById(R.id.networkSpinner);
+        String[] networks = {
+                "Bitcoin",
+                "Ethereum",
+                "BNB Smart Chain",
+                "Polygon",
+                "Avalanche",
+                "Arbitrum",
+                "Optimism",
+                "Base",
+                "Tron",
+                "Solana"
+        };
+        ArrayAdapter<String> adapter = new ArrayAdapter<>(
+                this, android.R.layout.simple_spinner_item, networks);
+        adapter.setDropDownViewResource(
+                android.R.layout.simple_spinner_dropdown_item);
+        networkSpinner.setAdapter(adapter);
+
+
+        searchButton.setOnClickListener(v -> { if (networkSpinner.getSelectedItemPosition() != 0) { resultText.setText("این شبکه هنوز فعال نشده است. فعلاً فقط Bitcoin قابل بررسی است."); return; } searchBitcoin(); });
     }
 
     private void searchBitcoin() {
