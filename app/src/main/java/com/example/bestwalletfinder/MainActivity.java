@@ -16,6 +16,9 @@ import androidx.work.PeriodicWorkRequest;
 import androidx.work.WorkManager;
 
 import com.google.android.material.button.MaterialButton;
+import com.google.firebase.auth.FirebaseAuth;
+import android.view.Menu;
+import android.view.MenuItem;
 
 import java.util.concurrent.TimeUnit;
 
@@ -26,6 +29,13 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+
+        if (FirebaseAuth.getInstance().getCurrentUser() == null) {
+            startActivity(new Intent(this, LoginActivity.class));
+            finish();
+            return;
+        }
+
         setContentView(R.layout.activity_main);
 
         createNotificationChannel();
@@ -95,5 +105,21 @@ public class MainActivity extends AppCompatActivity {
                         ExistingPeriodicWorkPolicy.KEEP,
                         monitorRequest
                 );
+    }
+
+    @Override
+    public boolean onCreateOptionsMenu(Menu menu) {
+        menu.add("خروج از حساب").setTitle("خروج از حساب")
+                .setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER);
+        menu.getItem(0).setOnMenuItemClickListener(item -> {
+            FirebaseAuth.getInstance().signOut();
+            Intent intent = new Intent(this, LoginActivity.class);
+            intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK |
+                    Intent.FLAG_ACTIVITY_CLEAR_TASK);
+            startActivity(intent);
+            finish();
+            return true;
+        });
+        return true;
     }
 }

@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "248362511316",
+    "project_id": "walletfinderpro-b1e80",
+    "storage_bucket": "walletfinderpro-b1e80.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:248362511316:android:f49ff0dc13964ddd044441",
+        "android_client_info": {
+          "package_name": "com.example.bestwalletfinder"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBw2SUXE5iGgXfVbZNxAGp7m0fPcWpM8pA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
